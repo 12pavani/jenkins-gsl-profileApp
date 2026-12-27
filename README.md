@@ -840,8 +840,6 @@ git clone https://github.com/12pavani/jenkins-gsl-profileApp.git</code></pre>
 
 <!-- JENKINS INTEGRATION AND CI/CD IMPLEMENTATION -->
 
-<hr/>
-
 <h2>7. Jenkins Shared Library Configuration</h2>
 
 <p>
