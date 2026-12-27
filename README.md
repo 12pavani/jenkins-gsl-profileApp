@@ -412,7 +412,7 @@
 </p>
 
 <div align="center">
-  <img src="https://skillicons.dev/icons?i=jenkins,groovy,git,github,docker,bash,linux,ngrok" alt="Technology stack icons" />
+  <img src="https://skillicons.dev/icons?i=jenkins,git,github,docker,bash,linux,ngrok" alt="Technology stack icons" />
 </div>
 
 
