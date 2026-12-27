@@ -312,6 +312,22 @@
 
 ---
 
+<h2>Application Screenshots</h2>
+
+<p>
+  The following screenshot shows the Profile Application running successfully.
+</p>
+
+<p align="center">
+  <img
+    src="ScreenShots/profile-app.png"
+    alt="Profile Application UI"
+    width="800"
+  />
+</p>
+
+---
+
 <h2>3. Repositories and Project Source Code</h2>
 
 <p>
