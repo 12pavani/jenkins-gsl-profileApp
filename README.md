@@ -1186,108 +1186,252 @@ Create</code></pre>
 
 ---
 
-<h2>9. GitHub Integration and Webhook Configuration</h2>
+<h2>9. GitHub Integration and Generic Webhook Trigger Configuration</h2>
 
 <p>
   GitHub stores the application source code, while Jenkins performs the automated build and deployment operations.
+  To eliminate manual pipeline execution, this project uses the Jenkins Generic Webhook Trigger plugin to automatically trigger the CI/CD pipeline whenever a code push occurs in the application repository.
+</p>
+
+<h3>9.1 What Is a Generic Webhook Trigger?</h3>
+
+<p>
+  The Generic Webhook Trigger is a Jenkins plugin that allows external applications to trigger Jenkins jobs by sending HTTP requests to a configured endpoint.
 </p>
 
 <p>
-  A GitHub webhook can notify Jenkins when a relevant repository event occurs, allowing the Jenkins job to start without manually selecting Build Now.
+  In this project, GitHub sends a webhook notification to Jenkins whenever a push event occurs in the Profile_App repository.
+  Jenkins receives the event, extracts the branch information from the JSON payload, and triggers the configured pipeline.
 </p>
 
-<h3>9.1 What Is a GitHub Webhook?</h3>
+<p>Automated execution flow:</p>
+
+<pre><code>Developer Makes Code Changes
+             |
+             v
+       Git Commit
+             |
+             v
+       Git Push to GitHub
+             |
+             v
+      GitHub Push Event
+             |
+             v
+       GitHub Webhook
+             |
+             v
+       Public ngrok URL
+             |
+             v
+ Generic Webhook Trigger
+             |
+             v
+       Jenkins Job
+             |
+             v
+    BuildDeployPipeline()
+             |
+             v
+     Automated CI/CD</code></pre>
+
+<h3>9.2 Why Use the Generic Webhook Trigger Plugin?</h3>
 
 <p>
-  A webhook is an HTTP request sent by one application to another when a configured event occurs.
+  Instead of manually selecting Build Now whenever application code changes, the webhook integration automatically starts the Jenkins job.
+</p>
+
+<p>Key benefits:</p>
+
+<ul>
+  <li>Automatic pipeline execution after GitHub push events.</li>
+  <li>Eliminates manual build triggering.</li>
+  <li>Supports extracting values from incoming JSON payloads.</li>
+  <li>Allows filtering events based on branch names.</li>
+  <li>Provides a configurable webhook endpoint and authentication token.</li>
+</ul>
+
+<h3>9.3 Install the Generic Webhook Trigger Plugin</h3>
+
+<p>Open the Jenkins dashboard and navigate to:</p>
+
+<pre><code>Jenkins Dashboard
+       |
+       v
+Manage Jenkins
+       |
+       v
+Plugins
+       |
+       v
+Available Plugins
+       |
+       v
+Search: Generic Webhook Trigger
+       |
+       v
+Install</code></pre>
+
+<p>
+  Install the Generic Webhook Trigger plugin and restart Jenkins if the installation process requires it.
+</p>
+
+<h3>9.4 Configure the Generic Webhook Trigger in Jenkins</h3>
+
+<p>
+  Open the Jenkins Pipeline job responsible for executing the Profile App CI/CD workflow.
+</p>
+
+<pre><code>Jenkins Dashboard
+       |
+       v
+Select Pipeline Job
+       |
+       v
+Configure
+       |
+       v
+Build Triggers
+       |
+       v
+Generic Webhook Trigger</code></pre>
+
+<p>
+  Enable the Generic Webhook Trigger option.
+</p>
+
+<p><strong>Configure the authentication token:</strong></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Configuration</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Token</td>
+      <td>Configure a unique, strong webhook token.</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Configure Post Content Parameters:</strong></p>
+
+<p>
+  GitHub sends a JSON payload containing information about the push event.
+  The Generic Webhook Trigger plugin can extract the branch reference from this payload using JSONPath.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Variable</td>
+      <td><code>ref</code></td>
+    </tr>
+    <tr>
+      <td>Expression</td>
+      <td><code>$.ref</code></td>
+    </tr>
+    <tr>
+      <td>Expression Type</td>
+      <td>JSONPath</td>
+    </tr>
+  </tbody>
+</table>
+
+<p><strong>Configure Optional Filter:</strong></p>
+
+<p>
+  To trigger the pipeline only when changes are pushed to the main branch, configure the optional filter.
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Field</th>
+      <th>Value</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Expression</td>
+      <td><code>^refs/heads/main$</code></td>
+    </tr>
+    <tr>
+      <td>Text</td>
+      <td><code>$ref</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<p>
+  This filter ensures that only push events targeting the main branch trigger the Jenkins job.
 </p>
 
 <p>
-  In this project, GitHub can send a webhook notification to Jenkins when a developer pushes changes to the application repository.
+  Save the Jenkins job configuration.
 </p>
 
-<p>Conceptual flow:</p>
-
-<pre><code>Developer Pushes Code
-         |
-         v
-     GitHub Event
-         |
-         v
-   GitHub Webhook
-         |
-         v
-   Public ngrok URL
-         |
-         v
-   Jenkins Webhook Endpoint
-         |
-         v
-    Jenkins Job Trigger
-         |
-         v
-     CI/CD Pipeline</code></pre>
-
-<h3>9.2 Why Is ngrok Required?</h3>
+<h3>9.5 Configure ngrok for Webhook Communication</h3>
 
 <p>
-  Jenkins is running locally on the Mac at:
+  Jenkins is running locally on the Mac at port <code>8080</code>.
+  GitHub cannot directly access the localhost address, so ngrok provides a public HTTPS endpoint that forwards incoming webhook requests to Jenkins.
 </p>
 
-<pre><code>http://localhost:8080</code></pre>
-
-<p>
-  GitHub's webhook service cannot directly reach a private localhost address on your machine.
-</p>
-
-<p>
-  ngrok provides a publicly reachable HTTPS forwarding URL and forwards requests to the local Jenkins server.
-</p>
-
-<p>Start the tunnel:</p>
+<p>Start the ngrok tunnel:</p>
 
 <pre><code>ngrok http 8080</code></pre>
 
 <p>
-  Keep the ngrok Terminal session running while webhook events need to reach Jenkins.
-</p>
-
-<h3>9.3 Configure the Jenkins Webhook Endpoint</h3>
-
-<p>
-  When the Jenkins GitHub integration plugin and the corresponding job trigger are configured, the commonly used webhook endpoint is:
-</p>
-
-<pre><code>https://YOUR-NGROK-DOMAIN/github-webhook/</code></pre>
-
-<p>
-  Replace <code>YOUR-NGROK-DOMAIN</code> with the active HTTPS forwarding address displayed by ngrok.
+  Copy the active HTTPS forwarding URL displayed by ngrok.
 </p>
 
 <p>
-  The endpoint must be reachable and the Jenkins GitHub webhook integration must be enabled.
+  The Generic Webhook Trigger endpoint follows this format:
 </p>
 
-<h3>9.4 Configure the Webhook in GitHub</h3>
+<pre><code>https://YOUR-NGROK-DOMAIN/generic-webhook-trigger/invoke?token=YOUR-SECRET-TOKEN</code></pre>
 
-<p>Open the application repository:</p>
+<p>
+  Replace <code>YOUR-NGROK-DOMAIN</code> with the active ngrok domain and <code>YOUR-SECRET-TOKEN</code> with the token configured in the Jenkins job.
+</p>
+
+<p>
+  Keep the ngrok tunnel running while webhook communication is required.
+  If the ngrok URL changes after restarting the tunnel, update the GitHub webhook configuration.
+</p>
+
+<h3>9.6 Configure the GitHub Webhook</h3>
+
+<p>
+  Open the application repository:
+</p>
 
 <pre><code>https://github.com/12pavani/Profile_App</code></pre>
 
 <p>Navigate to:</p>
 
 <pre><code>Repository
-   |
-   v
+    |
+    v
 Settings
-   |
-   v
+    |
+    v
 Webhooks
-   |
-   v
+    |
+    v
 Add webhook</code></pre>
 
-<p>Configure the webhook:</p>
+<p>Configure the webhook as follows:</p>
 
 <table>
   <thead>
@@ -1299,7 +1443,7 @@ Add webhook</code></pre>
   <tbody>
     <tr>
       <td>Payload URL</td>
-      <td>Active ngrok URL followed by <code>/github-webhook/</code>.</td>
+      <td>Active ngrok URL followed by <code>/generic-webhook-trigger/invoke?token=YOUR-SECRET-TOKEN</code>.</td>
     </tr>
     <tr>
       <td>Content type</td>
@@ -1307,11 +1451,11 @@ Add webhook</code></pre>
     </tr>
     <tr>
       <td>Secret</td>
-      <td>Use a configured webhook secret if your integration is set up to validate it.</td>
+      <td>Leave empty when using the Generic Webhook Trigger token as the authentication mechanism, unless separate payload signature validation is configured.</td>
     </tr>
     <tr>
       <td>Events</td>
-      <td>Select the relevant events, such as push events.</td>
+      <td>Select <strong>Just the push event</strong>.</td>
     </tr>
     <tr>
       <td>Active</td>
@@ -1321,55 +1465,87 @@ Add webhook</code></pre>
 </table>
 
 <p>
-  Save the webhook configuration.
-</p>
-
-<h3>9.5 Enable the Jenkins Job Trigger</h3>
-
-<p>
-  The Jenkins job must also be configured to react to GitHub webhook notifications.
+  Click Add webhook to save the configuration.
 </p>
 
 <p>
-  Depending on the installed GitHub integration plugin and job type, enable the relevant GitHub hook trigger, commonly labelled:
+  The GitHub webhook now sends push event payloads to the Generic Webhook Trigger endpoint in Jenkins.
 </p>
 
-<pre><code>GitHub hook trigger for GITScm polling</code></pre>
+<h3>9.7 How Automatic Pipeline Triggering Works</h3>
 
 <p>
-  Save the Jenkins job configuration.
+  Once the integration is configured, the complete workflow becomes automatic.
 </p>
 
-<p><strong>Important:</strong> A successful webhook HTTP delivery does not by itself guarantee that a build will start. The Jenkins plugin, job trigger, repository configuration, and polling or event integration must all be configured correctly.</p>
-
-<h3>9.6 Test Webhook Delivery</h3>
+<ol>
+  <li>Make changes to the Profile App source code.</li>
+  <li>Stage and commit the changes using Git.</li>
+  <li>Push the commit to the main branch.</li>
+  <li>GitHub generates a push event and sends its JSON payload to Jenkins.</li>
+  <li>The Generic Webhook Trigger plugin receives the request.</li>
+  <li>The plugin extracts the branch reference using the configured JSONPath expression.</li>
+  <li>The optional filter checks whether the event belongs to the main branch.</li>
+  <li>Jenkins automatically starts the configured Pipeline job.</li>
+  <li>The job invokes the existing <code>BuildDeployPipeline()</code> Shared Library implementation.</li>
+  <li>The application build, image publishing, deployment, health checks, and email notification stages execute.</li>
+</ol>
 
 <p>
-  After configuring the webhook, push a change to the application repository or use the webhook's test delivery functionality where available.
+  No manual selection of Build Now is required for qualifying push events.
 </p>
+
+<h3>9.8 Test Webhook Integration</h3>
 
 <p>
-  Check the delivery status in GitHub under the repository's Webhooks page.
+  After completing the configuration, test the integration by making a small change in the application repository.
 </p>
 
-<p>Also verify:</p>
+<pre><code># Stage the changes
+git add .
+
+# Commit the changes
+git commit -m "Update profile application"
+
+# Push changes to main
+git push origin main</code></pre>
+
+<p>Verify the following:</p>
 
 <ul>
-  <li>The ngrok tunnel is still active.</li>
-  <li>The payload URL contains the correct active ngrok address.</li>
-  <li>The Jenkins webhook endpoint is accessible.</li>
-  <li>The Jenkins job has the required trigger enabled.</li>
-  <li>The expected repository and branch are configured.</li>
-  <li>The Jenkins job actually starts after the event.</li>
+  <li>GitHub successfully delivers the push event.</li>
+  <li>The ngrok tunnel forwards the request to Jenkins.</li>
+  <li>The Generic Webhook Trigger plugin accepts the configured token.</li>
+  <li>The branch filter accepts the main branch event.</li>
+  <li>A new Jenkins build starts automatically.</li>
+  <li>The existing CI/CD pipeline executes successfully.</li>
 </ul>
 
-<h3>9.7 Common Webhook Issues</h3>
+<p>
+  GitHub webhook delivery status can be inspected under:
+</p>
+
+<pre><code>GitHub Repository
+       |
+       v
+Settings
+       |
+       v
+Webhooks
+       |
+       v
+Select Configured Webhook
+       |
+       v
+Recent Deliveries</code></pre>
+
+<h3>9.9 Common Webhook Issues</h3>
 
 <table>
   <thead>
     <tr>
       <th>Problem</th>
-      <th>Possible cause</th>
+      <th>Possible Cause</th>
       <th>Check</th>
     </tr>
   </thead>
@@ -1382,21 +1558,34 @@ Add webhook</code></pre>
     <tr>
       <td>404 response</td>
       <td>Incorrect webhook endpoint.</td>
-      <td>Verify <code>/github-webhook/</code>.</td>
+      <td>Verify the Generic Webhook Trigger endpoint path.</td>
+    </tr>
+    <tr>
+      <td>Authentication failure</td>
+      <td>Token mismatch.</td>
+      <td>Verify the token configured in Jenkins and GitHub.</td>
     </tr>
     <tr>
       <td>Webhook delivered but no build starts</td>
-      <td>Jenkins job trigger or integration is not configured correctly.</td>
-      <td>Check the job configuration and Jenkins logs.</td>
+      <td>Incorrect job configuration or branch filter.</td>
+      <td>Check the Generic Webhook Trigger settings and Jenkins logs.</td>
+    </tr>
+    <tr>
+      <td>Build starts for an unexpected branch</td>
+      <td>Branch filtering is missing or incorrectly configured.</td>
+      <td>Verify the JSONPath expression and optional filter.</td>
     </tr>
     <tr>
       <td>Webhook stops working after restart</td>
-      <td>ngrok generated a different public URL.</td>
-      <td>Update the GitHub webhook URL.</td>
+      <td>ngrok generated a new public URL.</td>
+      <td>Update the GitHub webhook Payload URL.</td>
     </tr>
   </tbody>
 </table>
 
+<p>
+  <strong>Important:</strong> The Generic Webhook Trigger token should be treated as a secret. Do not commit it to GitHub or include its actual value in project documentation.
+</p>
 ---
 
 <h2>10. Jenkins Credentials and Secure Authentication</h2>
