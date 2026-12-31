@@ -1,17 +1,32 @@
+
 package com.pavani.pipeline
 
 def KubernetesDeployPipeline() {
+
+    def FRONTEND_IMAGE = 'profile-frontend'
+    def BACKEND_IMAGE = 'profile-backend'
+    def DOCKER_USER = 'vislavathpavani5123'
+
+    def commitId = 'N/A'
+    def author = 'N/A'
+    def message = 'N/A'
+    def kubernetesContext = 'N/A'
+
+    def frontendRollout = 'Not completed'
+    def backendRollout = 'Not completed'
+
+    def activeStage = 'Pipeline initialization'
+    def failedStage = 'N/A'
+    def failureReason = 'N/A'
+
     try {
         timeout(time: 20, unit: 'MINUTES') {
             timestamps {
                 node {
-                    def FRONTEND_IMAGE = 'profile-frontend'
-                    def BACKEND_IMAGE = 'profile-backend'
-                    // Docker Hub user for tagging/pushing images
-                    def DOCKER_USER = 'vislavathpavani5123'
 
                     currentBuild.displayName = "Build-${BUILD_NUMBER}"
 
+                    activeStage = 'Cleanup'
                     stage('Cleanup') {
                         echo '******** Entering cleanup stage ********'
 
@@ -20,6 +35,7 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting cleanup stage ********'
                     }
 
+                    activeStage = 'Check Docker'
                     stage('Check Docker') {
                         echo '******** Entering Check Docker stage ********'
 
@@ -33,34 +49,52 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Check Docker stage ********'
                     }
 
+                    activeStage = 'Checkout'
                     stage('Checkout') {
                         echo '******** Entering Checkout stage ********'
 
                         checkout([
-                        $class: 'GitSCM',
-                        branches: [[name: '*/main']],
-                        userRemoteConfigs: [[
-                            url: 'https://github.com/12pavani/Profile_App.git',
-                            credentialsId: 'github-cred'
-                        ]]
-                    ])
+                            $class: 'GitSCM',
+                            branches: [[name: '*/main']],
+                            userRemoteConfigs: [[
+                                url: 'https://github.com/12pavani/Profile_App.git',
+                                credentialsId: 'github-cred'
+                            ]]
+                        ])
 
                         echo '******** Exiting Checkout stage ********'
                     }
 
+                    activeStage = 'Git Information'
                     stage('Git Information') {
                         echo '******** Entering Git Information stage ********'
 
-                        sh '''
-                            echo "Branch      : $(git branch --show-current)"
-                            echo "Commit ID   : $(git rev-parse HEAD)"
-                            echo "Commit Msg  : $(git log -1 --pretty=%B)"
-                            echo "Commit By   : $(git log -1 --pretty=%an)"
-                        '''
+                        commitId = sh(
+                            script: 'git rev-parse HEAD',
+                            returnStdout: true
+                        ).trim()
+
+                        author = sh(
+                            script: 'git log -1 --pretty=%an',
+                            returnStdout: true
+                        ).trim()
+
+                        message = sh(
+                            script: 'git log -1 --pretty=%B',
+                            returnStdout: true
+                        ).trim()
+
+                        echo """
+                            Branch      : main
+                            Commit ID   : ${commitId}
+                            Commit Msg  : ${message}
+                            Commit By   : ${author}
+                        """
 
                         echo '******** Exiting Git Information stage ********'
                     }
 
+                    activeStage = 'Build Information'
                     stage('Build Information') {
                         echo '******** Entering Build Information stage ********'
 
@@ -75,14 +109,16 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Build Information stage ********'
                     }
 
+                    activeStage = 'Build Frontend'
                     stage('Build Frontend') {
                         echo '******** Entering Build Frontend stage ********'
 
-                        sh " docker build -t ${FRONTEND_IMAGE}:${BUILD_NUMBER} frontend "
+                        sh "docker build -t ${FRONTEND_IMAGE}:${BUILD_NUMBER} frontend"
 
                         echo '******** Exiting Build Frontend stage ********'
                     }
 
+                    activeStage = 'Build Backend'
                     stage('Build Backend') {
                         echo '******** Entering Build Backend stage ********'
 
@@ -91,6 +127,7 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Build Backend stage ********'
                     }
 
+                    activeStage = 'Verify images'
                     stage('Verify images') {
                         echo '******** Entering Verify images stage ********'
 
@@ -99,20 +136,22 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Verify images stage ********'
                     }
 
+                    activeStage = 'Tag Images'
                     stage('Tag Images') {
                         echo '******** Entering Tag Images stage ********'
 
                         sh """
-                        # Tag frontend image
-                        docker tag ${FRONTEND_IMAGE}:${BUILD_NUMBER} ${DOCKER_USER}/${FRONTEND_IMAGE}:${BUILD_NUMBER}
+                            # Tag frontend image
+                            docker tag ${FRONTEND_IMAGE}:${BUILD_NUMBER} ${DOCKER_USER}/${FRONTEND_IMAGE}:${BUILD_NUMBER}
 
-                        # Tag backend image
-                        docker tag ${BACKEND_IMAGE}:${BUILD_NUMBER} ${DOCKER_USER}/${BACKEND_IMAGE}:${BUILD_NUMBER}
+                            # Tag backend image
+                            docker tag ${BACKEND_IMAGE}:${BUILD_NUMBER} ${DOCKER_USER}/${BACKEND_IMAGE}:${BUILD_NUMBER}
                         """
 
                         echo '******** Exiting Tag Images stage ********'
                     }
 
+                    activeStage = 'Docker Login'
                     stage('Docker Login') {
                         echo '******** Entering Docker Login stage ********'
 
@@ -133,6 +172,7 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Docker Login stage ********'
                     }
 
+                    activeStage = 'Push Images'
                     stage('Push Images') {
                         echo '******** Entering Push Images stage ********'
 
@@ -147,6 +187,7 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Push Images stage ********'
                     }
 
+                    activeStage = 'Check Kubernetes'
                     stage('Check Kubernetes') {
                         echo '******** Entering Check Kubernetes stage ********'
 
@@ -155,9 +196,15 @@ def KubernetesDeployPipeline() {
                             kubectl cluster-info
                         '''
 
+                        kubernetesContext = sh(
+                            script: 'kubectl config current-context',
+                            returnStdout: true
+                        ).trim()
+
                         echo '******** Exiting Check Kubernetes stage ********'
                     }
 
+                    activeStage = 'Deploy Frontend'
                     stage('Deploy Frontend') {
                         echo '******** Entering Deploy Frontend stage ********'
 
@@ -168,6 +215,7 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Deploy Frontend stage ********'
                     }
 
+                    activeStage = 'Deploy Backend'
                     stage('Deploy Backend') {
                         echo '******** Entering Deploy Backend stage ********'
 
@@ -178,13 +226,15 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Deploy Backend stage ********'
                     }
 
+                    activeStage = 'Verify Deployment'
                     stage('Verify Deployment') {
                         echo '******** Entering Verify Deployment stage ********'
 
-                        sh '''
-                            kubectl rollout status deployment/profile-frontend --timeout=180s
-                            kubectl rollout status deployment/profile-backend --timeout=180s
-                        '''
+                        sh 'kubectl rollout status deployment/profile-frontend --timeout=180s'
+                        frontendRollout = 'Passed'
+
+                        sh 'kubectl rollout status deployment/profile-backend --timeout=180s'
+                        backendRollout = 'Passed'
 
                         echo '******** Exiting Verify Deployment stage ********'
                     }
@@ -193,8 +243,11 @@ def KubernetesDeployPipeline() {
         }
     } catch (Exception e) {
         currentBuild.result = 'FAILURE'
+        failedStage = activeStage
+        failureReason = e.getMessage() ?: 'Unknown error'
         throw e
     } finally {
+
         stage('Email Notification') {
             echo '******** Entering Email Notification stage ********'
 
@@ -202,91 +255,135 @@ def KubernetesDeployPipeline() {
             def passed = status == 'SUCCESS'
             def color = passed ? '#16a34a' : '#dc2626'
             def buildUrl = env.BUILD_URL ?: ''
+            def duration = currentBuild.durationString.replace(' and counting', '')
 
-            // escape text before putting it in HTML ($ too, or emailext reads it as a token)
+            // Escape text before putting it in HTML
             def safe = { text ->
-                text.toString().replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('$', '&#36;')
+                (text == null ? 'N/A' : text.toString())
+                    .replace('&', '&amp;')
+                    .replace('<', '&lt;')
+                    .replace('>', '&gt;')
+                    .replace('$', '&#36;')
             }
 
-            // only has data when there are new commits since the last build
-            def commitId = 'N/A'
-            def author = 'N/A'
-            def message = 'N/A'
-            for (changeSet in currentBuild.changeSets) {
-                for (commit in changeSet.items) {
-                    commitId = commit.commitId
-                    author = commit.author.fullName
-                    message = commit.msg
-                }
-            }
-            def shortId = commitId.take(7)
+            def shortId = commitId == 'N/A' ? 'N/A' : commitId.take(7)
 
             def causes = currentBuild.getBuildCauses()
             def triggeredBy = causes ? causes[0].shortDescription : 'N/A'
-            def duration = currentBuild.durationString.replace(' and counting', '')
 
             def row = { label, value ->
                 "<tr><td width='35%' valign='top' style='padding:8px 0;border-bottom:1px solid #e5e7eb;color:#6b7280;'>${label}</td>" +
-        "<td style='padding:8px 0;border-bottom:1px solid #e5e7eb;word-break:break-word;'>${value}</td></tr>"
+                "<td style='padding:8px 0;border-bottom:1px solid #e5e7eb;word-break:break-word;'>${value}</td></tr>"
             }
+
             def button = { label, url, bg ->
                 "<table width='100%' cellpadding='0' cellspacing='0' style='margin-top:8px;'><tr><td align='center' bgcolor='${bg}' style='border-radius:6px;'>" +
-        "<a href='${url}' style='display:block;padding:12px;color:#ffffff;font-weight:bold;text-decoration:none;'>${label}</a></td></tr></table>"
+                "<a href='${url}' style='display:block;padding:12px;color:#ffffff;font-weight:bold;text-decoration:none;'>${label}</a></td></tr></table>"
             }
 
             def details = ''
-            if (passed) {
-                details += row('Frontend image', "${DOCKER_USER}/profile-frontend:${env.BUILD_NUMBER}")
-                details += row('Backend image', "${DOCKER_USER}/profile-backend:${env.BUILD_NUMBER}")
-                details += row('Deployment', 'Kubernetes')
-                details += row('Rollout verification', 'Passed')
-            }
+
+            // Build Information
+            details += row('Job Name', safe(env.JOB_NAME))
+            details += row('Build Number', safe(env.BUILD_NUMBER))
+            details += row('Build Status', safe(status))
+            details += row('Build Duration', safe(duration))
+            details += row('Deployment Type', 'Kubernetes')
+
+            // Docker Image Information
+            details += row('Docker Hub', safe(DOCKER_USER))
+            details += row('Frontend Image', "${safe(DOCKER_USER)}/profile-frontend:${safe(env.BUILD_NUMBER)}")
+            details += row('Backend Image', "${safe(DOCKER_USER)}/profile-backend:${safe(env.BUILD_NUMBER)}")
+
+            // Kubernetes Information
+            details += row('Kubernetes Context', safe(kubernetesContext))
+            details += row('Frontend Deployment', 'profile-frontend')
+            details += row('Frontend Rollout', safe(frontendRollout))
+            details += row('Backend Deployment', 'profile-backend')
+            details += row('Backend Rollout', safe(backendRollout))
+
+            // Git Information
             details += row('Branch', 'main')
-            details += row('Commit ID', commitId == 'N/A' ? 'N/A' : "${shortId}<br><span style='font-size:11px;'>${commitId}</span>")
+            details += row(
+                'Commit ID',
+                commitId == 'N/A' ? 'N/A' : "${shortId}<br><span style='font-size:11px;'>${safe(commitId)}</span>"
+            )
             details += row('Author', safe(author))
-            details += row('Commit message', safe(message))
-            details += row('Triggered by', safe(triggeredBy))
+            details += row('Commit Message', safe(message))
+
+            // Jenkins Information
+            details += row('Triggered By', safe(triggeredBy))
+            details += row('Node Name', safe(env.NODE_NAME ?: 'N/A'))
 
             def failureBox = passed ? '' : """
-        <div style="background-color:#fef2f2;border:1px solid #fecaca;padding:14px;margin-bottom:16px;">
-            <b style="color:#dc2626;">The build did not pass.</b><br>
-            Open the console log and look for the first error to find the failed stage.
-        </div>
-    """
+                <div style="background-color:#fef2f2;border:1px solid #fecaca;padding:14px;margin-bottom:16px;">
+                    <b style="color:#dc2626;">The Kubernetes pipeline did not complete successfully.</b><br><br>
+                    <b>Failed Stage:</b> ${safe(failedStage)}<br>
+                    <b>Error:</b> ${safe(failureReason)}<br><br>
+                    Open the Jenkins console log for the complete error details.
+                </div>
+            """
 
-            def buttons = button('View Console Log', "${buildUrl}console", passed ? '#374151' : '#dc2626') +
-                  button('Open Build', buildUrl, '#2563eb')
+            def buttons = button(
+                'View Console Log',
+                "${buildUrl}console",
+                passed ? '#374151' : '#dc2626'
+            ) +
+            button(
+                'Open Build',
+                buildUrl,
+                '#2563eb'
+            )
 
             emailext(
-        subject: "[${status}] Profile App | Build #${env.BUILD_NUMBER} | ${passed ? 'Kubernetes Deployment' : 'Check console log'}",
-        mimeType: 'text/html',
-        to: 'vislavathpavani5123@gmail.com',
-        body: """
-        <html>
-        <body style="margin:0;padding:16px 8px;background-color:#f3f4f6;font-family:Arial,sans-serif;">
-            <table align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;">
-                <tr>
-                    <td bgcolor="${color}" style="padding:22px;color:#ffffff;">
-                        <b>${status}</b>
-                        <div style="font-size:21px;font-weight:bold;padding-top:8px;">${safe(env.JOB_NAME)}</div>
-                        <div>Build #${env.BUILD_NUMBER} | ${duration}</div>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="padding:20px;font-size:13px;color:#111827;">
-                        ${failureBox}
-                        <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;">${details}</table>
-                        <div style="padding-top:12px;">${buttons}</div>
-                    </td>
-                </tr>
-                <tr>
-                    <td align="center" style="padding:12px;font-size:11px;color:#9ca3af;">Automated Jenkins notification</td>
-                </tr>
-            </table>
-        </body>
-        </html>
-        """
-    )
+                subject: "[${status}] Profile App | Kubernetes | Build #${env.BUILD_NUMBER}",
+                mimeType: 'text/html',
+                to: 'vislavathpavani5123@gmail.com',
+                body: """
+                <html>
+                <body style="margin:0;padding:16px 8px;background-color:#f3f4f6;font-family:Arial,sans-serif;">
+                    <table align="center" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;">
+
+                        <tr>
+                            <td bgcolor="${color}" style="padding:22px;color:#ffffff;">
+                                <b>${safe(status)}</b>
+                                <div style="font-size:21px;font-weight:bold;padding-top:8px;">Profile App - Kubernetes Deployment</div>
+                                <div>${safe(env.JOB_NAME)}</div>
+                                <div>Build #${safe(env.BUILD_NUMBER)} | ${safe(duration)}</div>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td style="padding:20px;font-size:13px;color:#111827;">
+
+                                ${failureBox}
+
+                                <div style="font-size:16px;font-weight:bold;padding-bottom:10px;">
+                                    Build and Deployment Details
+                                </div>
+
+                                <table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;">
+                                    ${details}
+                                </table>
+
+                                <div style="padding-top:12px;">
+                                    ${buttons}
+                                </div>
+
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td align="center" style="padding:12px;font-size:11px;color:#9ca3af;">
+                                Automated Jenkins notification | Profile App CI/CD Pipeline
+                            </td>
+                        </tr>
+
+                    </table>
+                </body>
+                </html>
+                """
+            )
 
             echo '******** Exiting Email Notification stage ********'
         }
