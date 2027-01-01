@@ -19,8 +19,6 @@ def KubernetesDeployPipeline() {
     def failureReason = 'N/A'
 
     def applicationUrl = 'N/A'
-    def tunnelStatus = 'Not started'
-    def tunnelPid = ''
 
     try {
         timeout(time: 20, unit: 'MINUTES') {
@@ -241,88 +239,55 @@ def KubernetesDeployPipeline() {
                         echo '******** Exiting Verify Deployment stage ********'
                     }
 
-                    try {
-                        activeStage = 'Start Ingress Tunnel'
-                        stage('Start Ingress Tunnel') {
-                            echo '******** Entering Start Ingress Tunnel stage ********'
+                    activeStage = 'Ingress Testing'
+                    stage('Ingress Testing') {
+                        echo '******** Entering Ingress Testing stage ********'
 
+                        try {
                             sh '''
-                            BUILD_ID=dontKillMe nohup minikube service ingress-nginx-controller \
-                            -n ingress-nginx --url > ingress-tunnel.log 2>&1 < /dev/null &
+                                minikube service ingress-nginx-controller \
+                                -n ingress-nginx --url > ingress-tunnel.log 2>&1 < /dev/null &
 
-                            echo $! > ingress-tunnel.pid
-                        '''
-
-                            tunnelPid = readFile('ingress-tunnel.pid').trim()
-                            tunnelStatus = 'Running'
-
-                            applicationUrl = sh(
-                            script: '''
-                                for i in $(seq 1 20); do
+                                for i in $(seq 1 30); do
                                     URL=$(grep -m 1 '^http://' ingress-tunnel.log || true)
 
                                     if [ -n "$URL" ]; then
-                                        echo "$URL"
-                                        exit 0
+                                        break
                                     fi
 
                                     sleep 1
                                 done
 
-                                echo "Ingress tunnel URL was not generated."
-                                cat ingress-tunnel.log
-                                exit 1
-                            ''',
-                            returnStdout: true
-                        ).trim()
+                                if [ -z "$URL" ]; then
+                                    echo "Ingress tunnel HTTP URL was not generated."
+                                    cat ingress-tunnel.log
+                                    exit 1
+                                fi
 
-                            echo "Ingress Tunnel PID : ${tunnelPid}"
-                            echo "Application URL    : ${applicationUrl}"
+                                echo "$URL" > application-url.txt
+                                echo "Application URL: $URL"
 
-                            echo '******** Exiting Start Ingress Tunnel stage ********'
-                        }
+                                echo 'Checking Frontend...'
+                                curl -f --retry 10 --retry-delay 3 --max-time 15 \
+                                    -o /dev/null -w 'Frontend HTTP Status: %{http_code}\n' "$URL/"
 
-                        activeStage = 'Health Check'
-                        stage('Health Check') {
-                            echo '******** Entering Health Check stage ********'
+                                echo 'Checking Backend API...'
+                                curl -f --retry 10 --retry-delay 3 --max-time 15 \
+                                    -o /dev/null -w 'Backend HTTP Status: %{http_code}\n' "$URL/profile"
 
-                            sh """
-                            echo 'Checking Frontend...'
-                            curl -f ${applicationUrl}/
+                                echo '******** Frontend and Backend health checks passed ********'
+                                echo "Application URL: $URL"
+                                echo 'You have 5 minutes to test the application in your browser.'
 
-                            echo 'Checking Backend API...'
-                            curl -f ${applicationUrl}/profile
-                        """
-
-                            echo '******** Frontend and Backend health checks passed ********'
-                            echo '******** Exiting Health Check stage ********'
-                        }
-
-                        activeStage = 'Manual Testing'
-                        stage('Manual Testing') {
-                            echo '******** Entering Manual Testing stage ********'
-                            echo "Application URL: ${applicationUrl}"
-                            echo 'You have 5 minutes to test the application in your browser.'
-
-                            sleep time: 5, unit: 'MINUTES'
-
-                            echo '******** Exiting Manual Testing stage ********'
-                        }
-                    } finally {
-                        activeStage = 'Stop Ingress Tunnel'
-                        stage('Stop Ingress Tunnel') {
-                            echo '******** Entering Stop Ingress Tunnel stage ********'
-
-                            if (tunnelPid) {
-                                sh """
-                                    pkill -TERM -P ${tunnelPid} || true
-                                    kill ${tunnelPid} || true
-                                """
-                                tunnelStatus = 'Stopped'
+                                sleep 5m
+                            '''
+                        } finally {
+                            if (fileExists('application-url.txt')) {
+                                applicationUrl = readFile('application-url.txt').trim()
                             }
-
-                            echo '******** Exiting Stop Ingress Tunnel stage ********'
                         }
+
+                        echo '******** Exiting Ingress Testing stage ********'
                     }
                 }
             }
@@ -384,7 +349,6 @@ def KubernetesDeployPipeline() {
             details += row('Kubernetes Context', safe(kubernetesContext))
             details += row('Frontend Deployment', 'profile-frontend')
             details += row('Temporary Application URL', safe(applicationUrl))
-            details += row('Ingress Tunnel Status', safe(tunnelStatus))
             details += row('Frontend Rollout', safe(frontendRollout))
             details += row('Backend Deployment', 'profile-backend')
             details += row('Backend Rollout', safe(backendRollout))
