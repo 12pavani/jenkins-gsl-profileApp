@@ -508,6 +508,7 @@ Application-level Kubernetes issues are covered in the [Profile_App README](http
 | Single-machine Minikube | No node-level high availability | Multi-node or managed cluster |
 | Build and publish code repeated in both scripts | Changes must be made twice | Move shared stages into a helper |
 | Logs per build (Docker), none archived (Kubernetes) | Limited visibility | Central logging, Prometheus, Grafana |
+| Jenkins is the only CI/CD option | Builds depend on a local server and ngrok | Planned: a GitHub Actions workflow with `workflow_dispatch` to choose Docker or Kubernetes |
 
 ## Interview Prep Cheat Sheet
 
