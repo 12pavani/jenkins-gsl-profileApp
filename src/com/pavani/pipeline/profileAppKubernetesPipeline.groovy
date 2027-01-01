@@ -192,6 +192,8 @@ def KubernetesDeployPipeline() {
                         echo '******** Entering Check Kubernetes stage ********'
 
                         sh '''
+                            minikube start
+
                             kubectl version --client
                             kubectl cluster-info
                         '''
