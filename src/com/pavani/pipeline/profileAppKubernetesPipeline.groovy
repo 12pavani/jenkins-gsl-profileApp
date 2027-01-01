@@ -269,17 +269,24 @@ def KubernetesDeployPipeline() {
 
                                 echo 'Checking Frontend...'
                                 curl -f --retry 10 --retry-delay 3 --max-time 15 \
-                                    -o /dev/null -w 'Frontend HTTP Status: %{http_code}\n' "$URL/"
+                                    -o /dev/null -w 'Frontend HTTP Status: %{http_code}\\n' "$URL/"
 
                                 echo 'Checking Backend API...'
                                 curl -f --retry 10 --retry-delay 3 --max-time 15 \
-                                    -o /dev/null -w 'Backend HTTP Status: %{http_code}\n' "$URL/profile"
+                                    -o /dev/null -w 'Backend HTTP Status: %{http_code}\\n' "$URL/profile"
 
                                 echo '******** Frontend and Backend health checks passed ********'
                                 echo "Application URL: $URL"
-                                echo 'You have 5 minutes to test the application in your browser.'
+                                echo 'You have 3 minutes to test the application in your browser.'
 
-                                sleep 5m
+                                kubectl port-forward deployment/profile-backend 8000:8000 \
+                                    > backend-port-forward.log 2>&1 < /dev/null &
+
+                                BACKEND_PF_PID=$!
+
+                                trap 'kill $BACKEND_PF_PID 2>/dev/null || true' EXIT
+
+                                sleep 3m
                             '''
                         } finally {
                             if (fileExists('application-url.txt')) {
