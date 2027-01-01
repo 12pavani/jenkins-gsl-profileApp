@@ -509,6 +509,7 @@ Application-level Kubernetes issues are covered in the [Profile_App README](http
 | Build and publish code repeated in both scripts | Changes must be made twice | Move shared stages into a helper |
 | Logs per build (Docker), none archived (Kubernetes) | Limited visibility | Central logging, Prometheus, Grafana |
 | Jenkins is the only CI/CD option | Builds depend on a local server and ngrok | Planned: a GitHub Actions workflow with `workflow_dispatch` to choose Docker or Kubernetes |
+| Temporary app URL from a Minikube tunnel | The link stops working, and the app isn't publicly reachable through it | Planned: Amazon EKS with AWS Load Balancer Controller (ALB) for a stable public URL, then Route 53 and HTTPS with ACM |
 
 ## Interview Prep Cheat Sheet
 
