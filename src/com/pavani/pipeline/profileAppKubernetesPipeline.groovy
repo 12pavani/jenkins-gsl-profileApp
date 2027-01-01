@@ -277,7 +277,7 @@ def KubernetesDeployPipeline() {
 
                                 echo '******** Frontend and Backend health checks passed ********'
                                 echo "Application URL: $URL"
-                                echo 'You have 3 minutes to test the application in your browser.'
+                                echo 'You have 1 minutes to test the application in your browser.'
 
                                 kubectl port-forward deployment/profile-backend 8000:8000 \
                                     > backend-port-forward.log 2>&1 < /dev/null &
@@ -286,7 +286,7 @@ def KubernetesDeployPipeline() {
 
                                 trap 'kill $BACKEND_PF_PID 2>/dev/null || true' EXIT
 
-                                sleep 3m
+                                sleep 1m
                             '''
                         } finally {
                             if (fileExists('application-url.txt')) {
